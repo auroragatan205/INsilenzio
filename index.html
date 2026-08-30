@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INsilenzio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #050507;
+      color: #f0f0f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    h1 { font-weight: 300; letter-spacing: 3px; margin-bottom: 5px; z-index: 10; }
+    .subtitle { font-size: 0.85rem; color: #888; margin-bottom: 25px; text-align: center; z-index: 10; }
+    #timer { font-size: 5.5rem; font-weight: 100; margin: 10px 0; font-variant-numeric: tabular-nums; z-index: 10; }
+
+    /* Griglia per i pulsanti dei minuti */
+    .time-grid { 
+      display: grid; 
+      grid-template-columns: repeat(2, 1fr); 
+      gap: 12px; 
+      max-width: 280px;
+      width: 100%;
+      margin-bottom: 25px; 
+      z-index: 10;
+    }
+    .time-btn {
+      background: #18181c;
+      color: #aaa;
+      border: 1px solid #2a2a32;
+      padding: 12px;
+      font-size: 1rem;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .time-btn.active { background: #2a2a35; color: #fff; border-color: #555566; }
+
+    /* Pulsante principale */
+    .main-btn {
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      padding: 14px 40px;
+      font-size: 1.1rem;
+      font-weight: 500;
+      border-radius: 30px;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.3s ease;
+    }
+
+    /* Strati Animazione Schermo Rotto e Luce */
+    .crack-overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      background: 
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,var(--light-intensity, 0)) 0%, transparent 60%),
+        linear-gradient(45deg, transparent 49%, rgba(255,255,255,0.4) 50%, transparent 51%),
+        linear-gradient(-45deg, transparent 48%, rgba(255,255,255,0.3) 50%, transparent 52%);
+      z-index: 2;
+    }
+
+    .active-session .crack-overlay { opacity: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <h1>INsilenzio</h1>
+  <div class="subtitle" id="subTitle">Attiva la Modalità Aereo e Non Disturbare</div>
+
+  <div id="timer">15:00</div>
+
+  <div class="time-grid" id="timeGrid">
+    <button class="time-btn active" onclick="setDuration(15, this)">15 min</button>
+    <button class="time-btn" onclick="setDuration(30, this)">30 min</button>
+    <button class="time-btn" onclick="setDuration(45, this)">45 min</button>
+    <button class="time-btn" onclick="setDuration(60, this)">60 min</button>
+  </div>
+
+  <button class="main-btn" id="startBtn" onclick="toggleTimer()">Inizia</button>
+
+  <div class="crack-overlay" id="crackOverlay"></div>
+
+  <script>
+    let durationInSeconds = 15 * 60;
+    let timeLeft = durationInSeconds;
+    let timerId = null;
+
+    function updateDisplay() {
+      let m = Math.floor(timeLeft / 60);
+      let s = timeLeft % 60;
+      document.getElementById('timer').textContent = 
+        `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function setDuration(minutes, btn) {
+      if (timerId) return;
+      durationInSeconds = minutes * 60;
+      timeLeft = durationInSeconds;
+      
+      document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      
+      updateDisplay();
+    }
+
+    function updateLightIntensity() {
+      // Calcola il progresso da 0 a 1
+      let progress = 1 - (timeLeft / durationInSeconds);
+      document.getElementById('crackOverlay').style.setProperty('--light-intensity', progress.toFixed(2));
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('startBtn');
+      const grid = document.getElementById('timeGrid');
+      const body = document.body;
+      const subTitle = document.getElementById('subTitle');
+
+      if (timerId) {
+        // Interruzione manuale: ricompatta lo schermo
+        clearInterval(timerId);
+        timerId = null;
+        btn.textContent = 'Inizia';
+        grid.classList.remove('hidden');
+        body.classList.remove('active-session');
+        subTitle.textContent = 'Attiva la Modalità Aereo e Non Disturbare';
+        timeLeft = durationInSeconds;
+        updateDisplay();
+      } else {
+        // Avvio timer
+        grid.classList.add('hidden');
+        btn.textContent = 'Interrompi';
+        body.classList.add('active-session');
+        subTitle.textContent = 'Silenzio in corso...';
+        
+        timerId = setInterval(() => {
+          timeLeft--;
+          updateDisplay();
+          updateLightIntensity();
+
+          if (timeLeft <= 0) {
+            clearInterval(timerId);
+            timerId = null;
+            
+            // Animazione finale: ricompattazione dello schermo
+            body.classList.remove('active-session');
+            alert("Il tempo è terminato. Lo schermo si è ricompattato.");
+            
+            btn.textContent = 'Inizia';
+            grid.classList.remove('hidden');
+            subTitle.textContent = 'Attiva la Modalità Aereo e Non Disturbare';
+            timeLeft = durationInSeconds;
+            updateDisplay();
+          }
+        }, 1000);
+      }
+    }
+  </script>
+</body>
+</html>
